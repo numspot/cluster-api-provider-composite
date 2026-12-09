@@ -115,7 +115,7 @@ func TestHelmPackageRejectsMalformedInputs(t *testing.T) {
 	}{
 		{name: "version-without-v", version: "0.1.0", image: "example.org/composite:dev"},
 		{name: "malformed-version", version: "v0.1.0-alpha..1", image: "example.org/composite:dev"},
-		{name: "unsupported-release-series", version: "v0.2.0", image: "example.org/composite:dev"},
+		{name: "unsupported-release-series", version: "v0.3.0", image: "example.org/composite:dev"},
 		{name: "untagged-image", version: "v0.1.0", image: "example.org/composite"},
 		{name: "invalid-repository", version: "v0.1.0", image: "example.org/INVALID:dev"},
 		{name: "invalid-digest", version: "v0.1.0", image: "example.org/composite@sha256:bad"},

@@ -256,7 +256,7 @@ controller/runtime semantics.
 [clusterctl registration](../clusterctl.yaml) adds the custom `composite`
 infrastructure provider without changing CAPI's built-in catalog. Versioned
 components include the controller, four CRDs and RBAC; metadata maps provider
-series 0.1 to CAPI contract v1beta2. clusterctl handles namespace rewriting, labels
+series 0.1 and 0.2 to CAPI contract v1beta2. clusterctl handles namespace rewriting, labels
 and its separate Provider inventory. Concrete component defaults need no optional
 watch-filter variable; native credentials and workloads remain caller-managed.
 

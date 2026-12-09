@@ -187,8 +187,8 @@ workflow dependency. Configure these settings before publication:
   workflow artifacts, including for PRs/forks. Dependabot configuration covers both
   Go modules and Actions; enable dependency/security updates in repository settings.
 
-The [release manifest](../.release-please-manifest.json) records `0.1.0` for the
-initial release. A source version is not proof that its assets were published;
+The [release manifest](../.release-please-manifest.json) records source version
+`0.2.0`. A source version is not proof that its assets were published;
 check the GitHub Release and every publication job before installing. The
 [configuration](../release-please-config.json) uses normal SemVer release versioning
 without forcing an alpha suffix or GitHub prerelease status. Release PRs update
@@ -215,7 +215,7 @@ Then prepare the release in this order:
 For a reviewed stable release, the preparation commands are:
 
 ```sh
-VERSION=v0.1.0
+VERSION=v0.2.0
 RELEASE_SHA=FULL_REVIEWED_MERGED_SHA
 # Use maintainer credentials; save the draft before the tag push starts CI.
 gh release create "$VERSION" --draft --prerelease=false --target "$RELEASE_SHA" \

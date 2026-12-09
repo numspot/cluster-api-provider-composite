@@ -1,5 +1,42 @@
 # Changelog
 
+## [0.2.0](https://github.com/numspot/cluster-api-provider-composite/compare/v0.1.0...v0.2.0) (2026-12-09)
+
+### Features
+
+- Add a Docker-provider quickstart with an isolated kind management cluster, a
+  kubeadm control plane and a native Docker worker. Endpoint handoff remains
+  explicit test-fixture wiring, not automatic native-to-Composite discovery.
+- Document the standalone Cluster API architecture with editable diagrams and an
+  SVG preview.
+
+### Bug fixes
+
+- Reconcile provider attachments independently so a local pin, profile, source or
+  native-operation failure does not block valid new attachments or sibling recovery.
+  Global identity, canonical-name, zone and binding-record checks still fail closed.
+- Compare provider-local pins by decoded identity rather than JSON formatting while
+  rejecting malformed, duplicate, unknown or conflicting fields. Preserve durable
+  bindings, safe retirement and bounded provider/source mismatch diagnostics.
+
+### Security and contribution checks
+
+- Upgrade OpenTelemetry to 1.47.0 and refresh its required transitive dependencies
+  to fix [GO-2026-6974](https://pkg.go.dev/vuln/GO-2026-6974).
+- Harden source-publication hygiene, remove private/development-only material and
+  enforce author-matching DCO sign-offs on contribution commits.
+
+### Compatibility and limitations
+
+- Provider release series `0.2` retains the Cluster API `v1beta2` contract and the
+  existing Composite `v1beta2` APIs; the `0.1` series declaration remains available.
+- Remove the Managed Service Controller integration and its examples. Configure
+  standalone CAPI resources and namespaced CompositeProvider attachments instead.
+- Existing ownership, source UID/generation pins and retired-name reservations are
+  unchanged. Automatic rebinding and annotation-editing recovery are unsupported.
+- This remains a pre-1.0 provider. Validate native worker, control-plane, network and
+  storage compatibility against the intended provider stack before upgrading.
+
 ## [0.1.0](https://github.com/numspot/cluster-api-provider-composite/releases/tag/v0.1.0) (2026-10-27)
 
 ### Features

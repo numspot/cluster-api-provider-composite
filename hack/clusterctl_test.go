@@ -40,8 +40,15 @@ import (
 )
 
 func TestClusterctlGenerateProvider(t *testing.T) {
+	for _, version := range []string{"v0.1.0", "v0.2.0"} {
+		t.Run(version, func(t *testing.T) { testClusterctlGenerateProvider(t, version) })
+	}
+}
+
+func testClusterctlGenerateProvider(t *testing.T, version string) {
+	t.Helper()
 	clusterctlIsolateConfig(t)
-	componentsPath, image := clusterctlReleaseFixture(t)
+	componentsPath, image := clusterctlReleaseFixture(t, version)
 	clusterctlAssertMetadata(t, filepath.Join(filepath.Dir(componentsPath), "metadata.yaml"))
 	reader := config.NewMemoryReader()
 	_, err := reader.AddProvider("composite", clusterctlv1.InfrastructureProviderType, componentsPath)
@@ -69,12 +76,12 @@ func TestClusterctlGenerateProvider(t *testing.T) {
 		{name: "custom-namespace", target: "composite-custom-system", namespace: "composite-custom-system"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			components, err := client.GenerateProvider(t.Context(), "composite:v0.1.0", clusterctlv1.InfrastructureProviderType,
+			components, err := client.GenerateProvider(t.Context(), "composite:"+version, clusterctlv1.InfrastructureProviderType,
 				clusterctl.ComponentsOptions{TargetNamespace: tc.target})
 			require.NoError(t, err, "release assets must generate with both watch-filter variables absent")
 			assert.Equal(t, "composite", components.Name())
 			assert.Equal(t, clusterctlv1.InfrastructureProviderType, components.Type())
-			assert.Equal(t, "v0.1.0", components.Version())
+			assert.Equal(t, version, components.Version())
 			assert.Equal(t, tc.namespace, components.TargetNamespace())
 			assert.Empty(t, components.Variables(), "the release must not require installation variables")
 			assert.Equal(t, []string{image}, components.Images())
@@ -83,16 +90,20 @@ func TestClusterctlGenerateProvider(t *testing.T) {
 			assert.NotContains(t, string(data), "${", "generated YAML must contain no unresolved placeholders")
 			clusterctlAssertObjects(t, components.Objs(), tc.namespace, image)
 			inventory := components.InventoryObject()
-			clusterctlAssertInventory(t, &inventory, tc.namespace)
+			clusterctlAssertInventory(t, &inventory, tc.namespace, version)
 		})
 	}
 	t.Run("unsupported-metadata-series", func(t *testing.T) {
 		path := filepath.Join(filepath.Dir(componentsPath), "metadata.yaml")
 		data, err := os.ReadFile(path)
 		require.NoError(t, err)
-		require.Contains(t, string(data), "minor: 1")
-		require.NoError(t, os.WriteFile(path, []byte(strings.ReplaceAll(string(data), "minor: 1", "minor: 2")), 0o600))
-		components, err := client.GenerateProvider(t.Context(), "composite:v0.1.0", clusterctlv1.InfrastructureProviderType,
+		var metadata clusterctlv1.Metadata
+		require.NoError(t, yaml.UnmarshalStrict(data, &metadata))
+		metadata.ReleaseSeries = []clusterctlv1.ReleaseSeries{{Major: 9, Minor: 9, Contract: "v1beta2"}}
+		data, err = yaml.Marshal(&metadata)
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(path, data, 0o600))
+		components, err := client.GenerateProvider(t.Context(), "composite:"+version, clusterctlv1.InfrastructureProviderType,
 			clusterctl.ComponentsOptions{})
 		require.ErrorContains(t, err, "does not match any release series")
 		assert.Nil(t, components)
@@ -159,7 +170,7 @@ func clusterctlIsolateConfig(t *testing.T) {
 	}
 }
 
-func clusterctlReleaseFixture(t *testing.T) (componentsPath, image string) {
+func clusterctlReleaseFixture(t *testing.T, version string) (componentsPath, image string) {
 	t.Helper()
 	root := helmPackagingFixture(t)
 	require.NoError(t, os.CopyFS(filepath.Join(root, "config"), os.DirFS("../config")))
@@ -169,12 +180,12 @@ func clusterctlReleaseFixture(t *testing.T) (componentsPath, image string) {
 		require.NoError(t, os.WriteFile(filepath.Join(root, path), data, 0o600))
 	}
 	image = "registry.example.org/another-owner/composite@sha256:" + strings.Repeat("a", 64)
-	cmd := exec.CommandContext(t.Context(), "make", "release-manifests", "VERSION=v0.1.0", "IMAGE="+image)
+	cmd := exec.CommandContext(t.Context(), "make", "release-manifests", "VERSION="+version, "IMAGE="+image)
 	cmd.Dir = root
 	cmd.Env = append(os.Environ(), "GO="+helmPackagingTool(t, "GO", "go"))
 	output, err := cmd.CombinedOutput()
 	require.NoError(t, err, "generating real release assets in scratch: %s", output)
-	return filepath.Join(root, "out", "repository", "infrastructure-composite", "v0.1.0", "infrastructure-components.yaml"), image
+	return filepath.Join(root, "out", "repository", "infrastructure-composite", version, "infrastructure-components.yaml"), image
 }
 
 func clusterctlAssertMetadata(t *testing.T, path string) {
@@ -185,7 +196,10 @@ func clusterctlAssertMetadata(t *testing.T, path string) {
 	require.NoError(t, yaml.UnmarshalStrict(data, &metadata))
 	assert.Equal(t, clusterctlv1.GroupVersion.String(), metadata.APIVersion)
 	assert.Equal(t, "Metadata", metadata.Kind)
-	assert.Equal(t, []clusterctlv1.ReleaseSeries{{Major: 0, Minor: 1, Contract: "v1beta2"}}, metadata.ReleaseSeries)
+	assert.Equal(t, []clusterctlv1.ReleaseSeries{
+		{Major: 0, Minor: 1, Contract: "v1beta2"},
+		{Major: 0, Minor: 2, Contract: "v1beta2"},
+	}, metadata.ReleaseSeries)
 }
 
 func clusterctlAssertObjects(t *testing.T, objects []unstructured.Unstructured, namespace, image string) {
@@ -258,7 +272,7 @@ func clusterctlAssertCRDs(t *testing.T, objects []unstructured.Unstructured) {
 	assert.Empty(t, want)
 }
 
-func clusterctlAssertInventory(t *testing.T, provider *clusterctlv1.Provider, namespace string) {
+func clusterctlAssertInventory(t *testing.T, provider *clusterctlv1.Provider, namespace, version string) {
 	t.Helper()
 	assert.Equal(t, clusterctlv1.GroupVersion.String(), provider.APIVersion)
 	assert.Equal(t, "Provider", provider.Kind)
@@ -266,7 +280,7 @@ func clusterctlAssertInventory(t *testing.T, provider *clusterctlv1.Provider, na
 	assert.Equal(t, "infrastructure-composite", provider.Name)
 	assert.Equal(t, namespace, provider.Namespace)
 	assert.Equal(t, string(clusterctlv1.InfrastructureProviderType), provider.Type)
-	assert.Equal(t, "v0.1.0", provider.Version)
+	assert.Equal(t, version, provider.Version)
 	assert.Equal(t, map[string]string{
 		clusterv1.ProviderNameLabel:      "infrastructure-composite",
 		clusterctlv1.ClusterctlLabel:     "",
